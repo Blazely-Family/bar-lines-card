@@ -8,7 +8,7 @@
  * it. See README.md for the config reference.
  */
 
-const VERSION = "0.1.3";
+const VERSION = "0.1.4";
 
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -51,6 +51,19 @@ function gradient(stops) {
   return "linear-gradient(90deg," + stops.map((x) => x[1] + " " + x[0] + "%").join(",") + ")";
 }
 
+// labelShift: how far (as % of the label's own width) to pull the "MAX n"
+// label left so it stays inside the bar near the ends.
+// In: marker position pm (0-100 % of the bar). Out: 0-100.
+// Centred (50) across the middle, easing to left-aligned (0) at the left end
+// and right-aligned (100) at the right end. The ▲ itself always stays on the
+// marker; only the text slides.
+const EDGE = 15; // % of the bar at each end where the label starts sliding
+function labelShift(pm) {
+  if (pm < EDGE) return (pm / EDGE) * 50;
+  if (pm > 100 - EDGE) return 50 + ((pm - (100 - EDGE)) / EDGE) * 50;
+  return 50;
+}
+
 // One bar block. `b`: { entity, name, icon, scale, min, max, unit, decimals,
 // warn_above, warn_below, forecast, forecast_label, forecast_decimals, detail, after }.
 // `forecast` may be a number or an entity id.
@@ -75,7 +88,7 @@ function barBlock(hass, b) {
   const fc =
     pf === null
       ? ""
-      : `<div class="fl" style="left:${pm}%"><span class="tri">\u25b2</span><span>${esc(b.forecast_label || "MAX")} <b style="color:${colourAt(stops, pf)}">${f.toFixed(b.forecast_decimals ?? 0)}</b></span></div>`;
+      : `<span class="tri" style="left:${pm}%">\u25b2</span><span class="fl" style="left:${pm}%;transform:translateX(-${labelShift(pm)}%)">${esc(b.forecast_label || "MAX")} <b style="color:${colourAt(stops, pf)}">${f.toFixed(b.forecast_decimals ?? 0)}</b></span>`;
   const wi = warn ? '<ha-icon class="wi" icon="mdi:alert-outline"></ha-icon>' : "";
   // With no detail the value sits on the right; with a detail the value
   // follows the name and the (dimmer) detail sits on the right.
@@ -97,8 +110,8 @@ const BAR_STYLE = `
 .bl .dt { flex: none; color: var(--secondary-text-color); font-weight: var(--ha-font-weight-normal, 400); }
 .bl .fc { margin-bottom: 16px; }
 .bl .ahead { position: absolute; top: 0; bottom: 0; background: rgba(0, 0, 0, 0.15); }
-.bl .fl { position: absolute; top: calc(100% + 2px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; line-height: 1; font-size: var(--ha-font-size-s, 12px); font-weight: var(--ha-font-weight-medium, 500); white-space: nowrap; }
-.bl .fl .tri { font-size: 8px; margin-bottom: 1px; }
+.bl .tri { position: absolute; top: calc(100% + 2px); transform: translateX(-50%); line-height: 1; font-size: 8px; }
+.bl .fl { position: absolute; top: calc(100% + 11px); line-height: 1; font-size: var(--ha-font-size-s, 12px); font-weight: var(--ha-font-weight-medium, 500); white-space: nowrap; }
 .bl ha-icon { --mdc-icon-size: 20px; width: 20px; height: 20px; margin: 0; flex: none; position: relative; top: -1px; display: flex; }
 .bl .wi { color: var(--warning-color); top: 1px; }
 .bl .bar { position: relative; height: 14px; border-radius: 7px; }
